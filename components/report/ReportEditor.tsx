@@ -6,7 +6,7 @@ import { MENUS, menuOf, RECOMMENDABLE } from '@/lib/menus';
 import { BAD_PHOTO, hideFace, readPhoto, uploadShots } from '@/lib/photo';
 import { CARES, CAUTIONS, PARTS, PHRASES } from '@/lib/phrases';
 import { findPose } from '@/lib/pose';
-import { blocksOf, filled, hasContent, headline, METRICS, monthName, type Body, type PosePhoto, type Report2, type View } from '@/lib/report2';
+import { blocksOf, filled, hasContent, headline, METRICS, monthName, opened, unopened, type Body, type PosePhoto, type Report2, type View } from '@/lib/report2';
 import CheckPanel, { Points } from './CheckPanel';
 import ReportView from './ReportView';
 import './editor.css';
@@ -51,27 +51,43 @@ function PhotoPick({ label, url, busy, children, onFile, onRemove }: { label: st
 }
 
 const SIDE3 = ['귀', '어깨 옆', '골반 옆'];
-function BodyShot({ view, label, photo, poseBase, onChange }: { view: View; label: string; photo?: PosePhoto; poseBase?: string; onChange: (p?: PosePhoto) => void }) {
+function BodyShot({ view, label, photo, poseBase, onChange }: { view: View; label: string; photo?: PosePhoto; poseBase?: string; onChange: (p?: PosePhoto, quiet?: boolean) => void }) {
   const [busy, setBusy] = useState(''), [note, setNote] = useState(''), [hide, setHide] = useState(false), [hand, setHand] = useState<PosePhoto['pts'][string][] | null>(null), run = useRef(0);
-  const pick = async (f: File) => {
+  const pick = async (f: File, old?: string) => {
     const id = ++run.current, live = () => run.current === id;
     setNote(''); setHand(null); setHide(false); setBusy('사진을 여는 중이에요');
     let shot;
-    try { shot = await readPhoto(f); } catch { if (live()) { setBusy(''); setNote(BAD_PHOTO); } return; }
+    try { shot = await readPhoto(f); } catch { if (live()) { setBusy(''); setNote(BAD_PHOTO); if (old) onChange(undefined, true); } return; }
     if (!live()) return;
-    onChange({ ...shot, pts: {} });
+    onChange({ ...shot, pts: {} }, !!old);
     setBusy('AI가 어깨와 골반을 찾고 있어요. 처음 한 번은 1분쯤 걸려요');
     try {
       const got = await findPose(shot.url, view, poseBase);
       if (!live()) return;
-      if (got) { onChange({ ...shot, ...got.photo, url: await hideFace(shot.url, got.face) }); setNote(`얼굴을 가렸어요. ${got.warn}`.trim()); }
+      if (got) { onChange({ ...shot, ...got.photo, url: await hideFace(shot.url, got.face) }, !!old); setNote(`얼굴을 가렸어요. ${got.warn}`.trim()); }
       else { setNote(`사람을 찾지 못했어요. 얼굴은 직접 가려 주세요.${view === 'side' ? ' 점도 직접 찍을 수 있어요.' : ''}`); setHide(true); }
     } catch { if (live()) { setNote('AI를 불러오지 못했어요. 인터넷을 확인하고 사진을 다시 골라 주세요. 사진만 넣는 것은 괜찮아요.'); setHide(true); } }
     if (live()) setBusy('');
   };
+  // 예전 리포트에서 이어 온 사진: 사본을 받아 얼굴을 가리고 선을 긋는다. 원래 사진은 그대로 둔다.
+  const old = photo && !photo.ratio ? photo.url : '', open = useRef(pick), send = useRef(onChange);
+  useEffect(() => { open.current = pick; send.current = onChange; });
+  useEffect(() => {
+    if (!old) return;
+    let dead = false;
+    (async () => {
+      setBusy('예전 리포트의 사진을 가져오는 중이에요');
+      try {
+        const res = await fetch(old); if (!res.ok) throw new Error(String(res.status));
+        const f = new File([await res.blob()], 'old.jpg');
+        if (!dead) await open.current(f, old);
+      } catch { if (!dead) { setBusy(''); send.current(undefined, true); setNote('예전 사진을 가져오지 못했어요. 예전 리포트에는 그대로 있어요. 앨범에서 골라 주세요.'); } }
+    })();
+    return () => { dead = true; };
+  }, [old]);
   const cover = async (x: number, y: number) => { if (!photo) return; setHide(false); try { onChange({ ...photo, url: await hideFace(photo.url, { x, y, r: 0.075 }) }); setNote('얼굴을 가렸어요.'); } catch { setNote('얼굴을 가리지 못했어요. 사진을 다시 골라 주세요.'); } };
   const has = !!photo && Object.keys(photo.pts).length > 0;
-  return <PhotoPick label={label} url={photo?.url} busy={busy} onFile={pick} onRemove={() => { run.current++; setBusy(''); setNote(''); setHide(false); setHand(null); onChange(undefined); }}>
+  return <PhotoPick label={label} url={photo?.url} busy={busy || (photo ? '' : note)} onFile={pick} onRemove={() => { run.current++; setBusy(''); setNote(''); setHide(false); setHand(null); onChange(undefined); }}>
     {photo && (hand ? <Points names={SIDE3} x={{ photo: photo.url, pts: hand }} onChange={p => { const q = p ?? []; setHand(q); onChange({ ...photo, pts: q.length === 3 ? { e: q[0], s: q[1], h: q[2] } : {} }); }} />
       : <button type="button" className={hide ? 'ed-shot hide' : 'ed-shot'} disabled={!hide} aria-label={hide ? '얼굴을 눌러 가리기' : label} onClick={e => { const b = e.currentTarget.getBoundingClientRect(); cover((e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height); }}>
         <img src={photo.url} alt={label} />{Object.entries(photo.pts).map(([k, p]) => <i key={k} style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%` }} />)}</button>)}
@@ -108,10 +124,10 @@ export default function ReportEditor({ name, month, history, initial, height, ma
     const t = setTimeout(() => saveDraft(draftKey, d), 700);
     return () => clearTimeout(t);
   }, [d, draftKey, link]);
-  const up = (f: (x: Draft) => Draft) => { touched.current = true; setErr(''); setD(f); };
+  const up = (f: (x: Draft) => Draft, quiet?: boolean) => { if (!quiet) touched.current = true; setErr(''); setD(f); };
   const set = (p: Partial<Report2>) => up(x => ({ ...x, report: { ...x.report, ...p } }));
   const sub = <K extends 'body' | 'circ' | 'scalp' | 'solo'>(k: K, p: Partial<NonNullable<Report2[K]>>) => up(x => ({ ...x, report: { ...x.report, [k]: { ...x.report[k], ...p } } }));
-  const shot = (v: View, w: 'before' | 'now', p?: PosePhoto) => up(x => ({ ...x, report: { ...x.report, photos: { ...x.report.photos, [v]: { ...x.report.photos?.[v], [w]: p } } } }));
+  const shot = (v: View, w: 'before' | 'now', p?: PosePhoto, quiet?: boolean) => up(x => ({ ...x, report: { ...x.report, photos: { ...x.report.photos, [v]: { ...x.report.photos?.[v], [w]: p } } } }), quiet);
   const lastOf = (k: keyof Draft['body']) => past.filter(h => h[k] != null).at(-1)?.[k];
 
   const noHeat = d.cautions.some(c => c === CAUTIONS[0] || c === CAUTIONS[1]);
@@ -124,9 +140,10 @@ export default function ReportEditor({ name, month, history, initial, height, ma
     if (!r.menus.length) return setErr('이용한 관리를 하나 이상 골라 주세요.');
     if (!hasContent(r, d.body)) return setErr('고객에게 보여 줄 내용이 아직 없어요. 사진, 인바디, 소견 가운데 하나는 넣어 주세요.');
     if (rec && !ok(rec)) return setErr(`${rec.name}는 이 고객에게 권할 수 없어요. 추천 관리를 바꿔 주세요.`);
+    if (has.has('move') && unopened(r)) return setErr('예전 사진을 가져오는 중이에요. 잠시 뒤 다시 눌러 주세요.');
     setErr(''); setBusy('저장하는 중이에요');
     try {
-      const ready = send ? await uploadShots(d, send, (x, n, all) => { setD(x); setBusy(`사진 올리는 중 ${n} / ${all}`); }) : d;
+      const ready = send ? await uploadShots({ ...d, report: opened(r) }, send, (x, n, all) => { setD(x); setBusy(`사진 올리는 중 ${n} / ${all}`); }) : d;
       const url = await onSave(ready);
       if (draftKey) await dropDraft(draftKey);
       touched.current = false; setLink(url);
@@ -155,7 +172,7 @@ export default function ReportEditor({ name, month, history, initial, height, ma
 
     {has.has('move') && <Part title="전신 사진 비교" done={r.photos?.side?.now || r.photos?.front?.now}>
       <p>휴대폰 앨범에서 골라 주세요. AI가 얼굴을 가리고 선을 그어요. 분석은 이 휴대폰 안에서만 해요.</p>
-      {(['side', 'front'] as View[]).map(v => <div key={v}><h3>{v === 'side' ? '옆모습' : '앞모습'}</h3><div className="ed-pair"><BodyShot view={v} label="4주 전" photo={r.photos?.[v]?.before} poseBase={poseBase} onChange={p => shot(v, 'before', p)} /><BodyShot view={v} label="지금" photo={r.photos?.[v]?.now} poseBase={poseBase} onChange={p => shot(v, 'now', p)} /></div></div>)}
+      {(['side', 'front'] as View[]).map(v => <div key={v}><h3>{v === 'side' ? '옆모습' : '앞모습'}</h3><div className="ed-pair"><BodyShot view={v} label="4주 전" photo={r.photos?.[v]?.before} poseBase={poseBase} onChange={(p, q) => shot(v, 'before', p, q)} /><BodyShot view={v} label="지금" photo={r.photos?.[v]?.now} poseBase={poseBase} onChange={(p, q) => shot(v, 'now', p, q)} /></div></div>)}
     </Part>}
 
     {(has.has('move') || has.has('body')) && <Part title="월말 비교" done={(r.checks ?? []).length > 0 && !need.length}>
@@ -209,7 +226,7 @@ export default function ReportEditor({ name, month, history, initial, height, ma
 
     {need.length > 0 && <p className="ed-hint">다음 달에 비교하려면 아직 재야 해요: {need.map(titleOf).join(', ')}</p>}
     <div className="ed-bar">{(err || busy) && <p role={err ? 'alert' : 'status'} className={err ? 'bad' : ''}>{err || busy}</p>}<button type="button" disabled={!r.menus.length} onClick={() => setLook(true)}>미리 보기</button><button type="button" className="go" disabled={!!busy} onClick={save}>저장하고 보내기</button></div>
-    {look && <Look onClose={() => setLook(false)}><ReportView report={r} name={name} month={month} history={[...past, { month, ...d.body }]} slimmind={d.slim} /></Look>}
+    {look && <Look onClose={() => setLook(false)}><ReportView report={opened(r)} name={name} month={month} history={[...past, { month, ...d.body }]} slimmind={d.slim} /></Look>}
   </div>;
 }
 

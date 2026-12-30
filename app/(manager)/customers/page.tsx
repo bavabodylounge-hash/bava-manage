@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { getAllCustomers } from '@/lib/firestoreClient';
 import { Customer } from '@/types';
+import BackupButton from '@/components/BackupButton';
 
 export default function CustomersPage() {
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -99,6 +100,7 @@ export default function CustomersPage() {
         </div>
       )}
       <p className="text-xs text-gray-400 text-right">총 {filtered.length}명 표시 중</p>
+      <BackupButton />
     </div>
   );
 }

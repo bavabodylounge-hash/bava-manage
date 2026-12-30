@@ -134,8 +134,8 @@ export async function getReport(id: string): Promise<MonthlyReport | null> {
   }
 }
 
-export async function getCustomerReports(customerId: string): Promise<MonthlyReport[]> {
-  try {
+/** 불러오지 못하면 오류를 낸다. 빈 목록으로 착각하고 같은 달을 두 번 저장하지 않게 한다. */
+export async function loadCustomerReports(customerId: string): Promise<MonthlyReport[]> {
     const result = await callFirestore<{ docs: MonthlyReport[] }>({
       action: 'query',
       collection: 'bava_reports',
@@ -144,6 +144,11 @@ export async function getCustomerReports(customerId: string): Promise<MonthlyRep
     const list = result.docs || [];
     list.sort((a, b) => a.reportMonth.localeCompare(b.reportMonth));
     return list;
+}
+
+export async function getCustomerReports(customerId: string): Promise<MonthlyReport[]> {
+  try {
+    return await loadCustomerReports(customerId);
   } catch (e) {
     console.error('getCustomerReports error:', e);
     return [];

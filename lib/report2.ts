@@ -161,6 +161,26 @@ export function carryOver(p?: Report2): Report2 {
     scalp: { tight0: p.scalp?.tight1 ?? p.scalp?.tight0 },
   };
 }
+/** 예전 양식의 사진을 새 양식의 '전'과 '지금' 칸으로 옮긴다. 예전 리포트는 읽기만 한다. ratio 0은 '아직 열어 보지 않은 사진'이다. */
+export function oldPhotos(reports: Partial<MonthlyReport>[], month: string): Pick<Report2, 'photos' | 'body'> {
+  const old = reports.filter(r => !r.v2 && r.reportMonth && r.reportMonth <= month).sort((a, b) => b.reportMonth!.localeCompare(a.reportMonth!));
+  const find = (type: ReportProgram['programType'], shot: 'Front' | 'Side') => {
+    let before: string | undefined, now: string | undefined;
+    for (const r of old) for (const p of r.programs ?? []) {
+      if (p.programType !== type) continue;
+      const a = p[`after${shot}Url`], b = p[`before${shot}Url`];
+      if (r.reportMonth === month) { now ??= a || undefined; before ??= b || undefined; } else before ??= a || b || undefined;
+    }
+    return { before, now };
+  };
+  const pose = (url?: string) => (url ? { url, ratio: 0, pts: {} } : undefined);
+  const side = find('pilatesPt', 'Side'), front = find('pilatesPt', 'Front');
+  return { photos: { side: { before: pose(side.before), now: pose(side.now) }, front: { before: pose(front.before), now: pose(front.now) } }, body: find('bodyManage', 'Front') };
+}
+const shots = (r: Report2) => Object.values(r.photos ?? {}).flatMap(v => [v?.before, v?.now]);
+export const unopened = (r: Report2) => shots(r).some(p => p && !p.ratio);
+/** 아직 열어 보지 않은 사진을 뺀 리포트 */
+export const opened = (r: Report2): Report2 => !unopened(r) ? r : ({ ...r, photos: Object.fromEntries(Object.entries(r.photos ?? {}).map(([k, v]) => [k, { before: v?.before?.ratio ? v.before : undefined, now: v?.now?.ratio ? v.now : undefined }])) });
 /** 한 달에 리포트가 둘이면 새 양식의 값을 쓴다. */
 export function bodiesOf(reports: Partial<MonthlyReport>[]): Body[] {
   const months = new Map<string, Body>();
