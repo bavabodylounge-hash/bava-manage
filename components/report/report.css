@@ -3,6 +3,7 @@
 .rv h1,.rv h2,.rv-wish{font-family:"Noto Serif KR","Nanum Myeongjo",serif;font-weight:600;letter-spacing:-.02em}
 .rv h1{font-size:clamp(32px,5cqw,50px);line-height:1.28}.rv h2{font-size:clamp(25px,3.4cqw,34px);line-height:1.35;margin-bottom:20px}
 .rv-in{max-width:1000px;margin:auto;padding:44px max(20px,5cqw)}.rv-sec.tint{background:var(--pap)}.rv-sec.deep{background:var(--deep);color:#fff}.rv-sec.deep+.rv-sec:not(.tint){background:#fff}
+.rv-sec.rec{background:var(--lil)}.rec .rv-row{border-color:#c9b4d6}.rec h2{font-size:clamp(28px,4cqw,38px)}
 .rv-kicker{font-weight:600;color:var(--pur);margin-bottom:8px!important}.rv-small{font-size:14px;color:var(--soft);margin-top:16px!important}.deep .rv-small{color:#d9c8e4}
 .rv-hero{background:var(--deep);color:#fff}.rv-hero .rv-in{display:grid;grid-template-columns:1fr 1.1fr;gap:32px;align-items:center;padding-block:36px}.rv-hero .rv-kicker,.rv-hero p{color:#e2d2ec}.rv-hero h1{margin-bottom:14px}.rv-hero.plain .rv-in{grid-template-columns:1fr;padding-block:64px}
 .rv-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}.rv-pair.one{grid-template-columns:minmax(0,340px)}
