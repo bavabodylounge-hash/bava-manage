@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { loginRequired, roleOf } from '@/lib/requireSession';
 
-/** 등록 없이 열리는 주소: 안내 화면, 기기 등록 화면, 고객이 받는 리포트 */
-const PUBLIC = [/^\/login$/, /^\/enter$/, /^\/api\/login$/, /^\/share\/[^/]+$/, /^\/api\/share\/[^/]+$/];
+/** 등록 없이 열리는 주소: 안내 화면, 기기 등록 화면, 고객이 받는 리포트, 카톡에 뜨는 그림 */
+const PUBLIC = [/^\/login$/, /^\/enter$/, /^\/api\/login$/, /^\/share\/[^/]+$/, /^\/api\/share\/[^/]+$/, /^\/og\/[a-z]+\.jpg$/];
 
 export function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;

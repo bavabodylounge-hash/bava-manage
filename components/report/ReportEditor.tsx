@@ -88,11 +88,11 @@ function Sent({ name, month, link, line, onBack, after }: { name: string; month:
   const [text, setText] = useState(`${name}님, 바바 바디라운지예요.\n${monthName(month)} 변화 리포트가 나왔어요.\n\n${line}.\n아래를 눌러 확인해 주세요.\n\n${link}`), [said, setSaid] = useState('');
   const top = useRef<HTMLHeadingElement>(null);
   useEffect(() => { window.scrollTo(0, 0); top.current?.focus(); }, []);
-  const copy = () => { const no = () => setSaid('복사하지 못했어요. 글을 길게 눌러 복사해 주세요.'); if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => setSaid('복사했어요. 고객 카톡에 붙여 넣어 주세요.'), no); else no(); };
-  const share = () => { if (navigator.share) navigator.share({ text }).then(() => setSaid('보내기 창을 열었어요.'), e => { if ((e as Error).name !== 'AbortError') copy(); }); else copy(); };
-  return <div className="ed-sent"><h1 ref={top} tabIndex={-1}>저장했어요</h1><p>아래 글을 {name}님께 보내면 돼요. 고쳐 쓸 수도 있어요.</p>
+  const copy = (t: string) => { const no = () => setSaid('복사하지 못했어요. 글을 길게 눌러 복사해 주세요.'); if (navigator.clipboard) navigator.clipboard.writeText(t).then(() => setSaid('복사했어요. 고객 카톡에 붙여 넣어 주세요.'), no); else no(); };
+  const share = () => { if (navigator.share) navigator.share({ text }).then(() => setSaid('보내기 창을 열었어요.'), e => { if ((e as Error).name !== 'AbortError') copy(text); }); else copy(text); };
+  return <div className="ed-sent"><h1 ref={top} tabIndex={-1}>저장했어요</h1><p>아래 글을 {name}님께 보내면 돼요. 고쳐 쓸 수도 있어요. 카톡에는 월말 리포트 그림이 함께 떠요.</p>
     <textarea rows={9} value={text} aria-label="카톡으로 보낼 글" onChange={e => setText(e.target.value)} />
-    <button type="button" className="rv-btn" onClick={share}>카톡으로 보내기</button><div className="ed-two"><button type="button" onClick={copy}>글과 주소 복사</button><a href={link} target="_blank" rel="noopener">고객 화면 열기</a></div>
+    <button type="button" className="rv-btn" onClick={share}>카톡으로 보내기</button><div className="ed-two"><button type="button" onClick={() => copy(text)}>글과 주소 복사</button><button type="button" onClick={() => copy(link)}>주소만 복사</button><a href={link} target="_blank" rel="noopener">고객 화면 열기</a></div>
     <p role="status">{said}</p><button type="button" className="ck-link" onClick={onBack}>리포트 고치기</button>{after}</div>;
 }
 
