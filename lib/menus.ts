@@ -9,7 +9,11 @@ export interface Menu {
   blocks: Block[];
   type: ProgramType;          // 예전 화면(재등록 알림 등)과 맞추는 분류
   heat?: boolean;             // 임신 중이거나 심박조율기를 쓰면 받을 수 없는 관리가 들어 있다
-  hidden?: boolean;           // 고객 화면에 이름을 내지 않는다
+  hidden?: boolean;           // '이용한 관리'로는 고객 화면에 이름을 내지 않는다. 직원이 추천으로 고르면 나온다
+  women?: boolean;            // 여성 고객에게만 권한다
+  clinic?: boolean;           // 임신 중이거나 치료 중이면 산부인과 진료가 먼저다
+  tip?: string;               // 추천을 고를 때 직원에게만 보이는 말
+  note?: string;              // 추천 아래 고객에게 보이는 주의
   what?: string;              // 추천할 때 보여 줄 소개 (2027 상담메뉴 기준)
   trial?: boolean;            // 1회만 받아 볼 수 있다
   why?: { id: string; label: string; state: string; good: string }[];
@@ -44,8 +48,24 @@ export const MENUS: Menu[] = [
   { id: 'pt30', name: '1:1 필라테스·PT 30분', blocks: ['move'], type: 'pilatesPt',
     what: '선생님과 1:1로 짧게 자주 하는 운동이에요.',
     why: [{ id: 'use', label: '풀어 둔 몸을 써야 함', state: '관리로 많이 풀렸지만, 그 상태를 지킬 힘이 필요해요.', good: '풀어 둔 몸을 내 힘으로 쓰는 연습을 짧게 할 수 있어요.' }] },
-  { id: 'secret', name: '쉬크릿 테라피', blocks: ['comfort'], type: 'circulation', hidden: true },
-  { id: 'prepost', name: '프리·포스트 케어', blocks: ['prepost', 'body', 'circ'], type: 'bodyManage', heat: true, hidden: true },
+  { id: 'secret', name: '쉬크릿 테라피', blocks: ['comfort'], type: 'circulation', hidden: true, women: true, clinic: true,
+    what: '여성만 받는 1:1 프라이빗 케어예요. 시작하기 전에 범위와 순서를 먼저 설명해 드리고, 원하지 않는 부위는 하지 않아요.',
+    tip: '리포트를 가족이 함께 볼 수도 있어요. 고객에게 먼저 여쭤본 뒤에 넣어 주세요.',
+    note: '통증, 출혈, 가려움이 있거나 치료 중이라면 산부인과 진료를 먼저 받아 주세요.',
+    why: [
+      { id: 'cold', label: '아랫배가 차갑고 묵직함', state: '아랫배가 차갑고 묵직한 날이 있다고 하셨어요.', good: '혼자 챙기기 어려운 곳을 조용한 공간에서 1:1로 돌볼 수 있어요.' },
+      { id: 'sit', label: '오래 앉아 하체가 무거움', state: '오래 앉아 계신 날이 많아 하체가 무겁다고 하셨어요.', good: '하복부까지 이어서 받을 수 있어서, 앉아 있느라 굳은 날에 쉬어 가기 좋아요.' },
+      { id: 'belly', label: '하복부 라인이 고민', state: '하복부 라인을 가장 신경 쓰고 계세요.', good: '하복부 집중 케어를 이어 받으면, 고민하시는 곳에 시간을 온전히 쓸 수 있어요.' },
+      { id: 'care', label: '말하기 어려운 고민이 있음', state: '편하게 말하기 어려운 고민이 있다고 하셨어요.', good: '여성 고객만 받는 프라이빗한 시간이라, 편하게 이야기하고 받을 수 있어요.' },
+    ] },
+  { id: 'prepost', name: '프리·포스트 케어', blocks: ['prepost', 'body', 'circ'], type: 'bodyManage', heat: true, hidden: true,
+    what: '시술이나 수술 전에는 컨디션을 준비하고, 받은 뒤에는 순환, 바디관리, 운동 순서로 천천히 넓혀 가요.',
+    tip: '시술이나 수술 이야기가 드러나요. 고객에게 먼저 여쭤본 뒤에 넣어 주세요. 받은 뒤라면 병원에서 관리를 받아도 된다고 했는지 확인해 주세요.',
+    note: '병원에서 받아도 된다는 확인을 받은 뒤 시작해요. 통증, 열, 심한 붓기가 있으면 먼저 수술한 병원에 연락해 주세요.',
+    why: [
+      { id: 'before', label: '앞두고 준비하고 싶음', state: '계획하신 날까지 컨디션을 준비하고 싶다고 하셨어요.', good: '지금 체형을 확인하고, 체력에 맞는 운동과 부위별 관리로 준비할 수 있어요.' },
+      { id: 'after', label: '받은 뒤이고 병원 확인을 받음', state: '병원에서 관리를 받아도 된다고 확인받으셨어요.', good: '가벼운 순환 관리부터 시작해서, 몸에 맞는 속도로 천천히 넓혀 갈 수 있어요.' },
+    ] },
   { id: 'dome', name: '돔테라피 45분', blocks: ['circ'], type: 'circulation', heat: true, trial: true,
     what: '돔 안에 누워 땀을 내는 온열 관리예요.',
     why: [{ id: 'rest', label: '운동 뒤 많이 지침', state: '운동하고 나면 많이 지친다고 하셨어요.', good: '누워서 쉬는 시간을 따로 만들어, 다음 운동을 덜 지친 상태로 시작할 수 있어요.' }] },

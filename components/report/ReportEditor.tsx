@@ -13,7 +13,7 @@ import './editor.css';
 
 export interface Draft { report: Report2; body: Omit<Body, 'month'>; slim: boolean; cautions: string[] }
 export interface ReportEditorProps {
-  name: string; month: string; history: Body[]; initial: Draft; height?: number; draftKey?: string; poseBase?: string; camera?: boolean;
+  name: string; month: string; history: Body[]; initial: Draft; height?: number; male?: boolean; draftKey?: string; poseBase?: string; camera?: boolean;
   /** 사진 한 장을 올리고 주소를 돌려준다. 연습 화면에는 없다. */
   send?: (file: Blob) => Promise<string>;
   /** 저장하고 고객 주소를 돌려준다. */
@@ -96,7 +96,7 @@ function Sent({ name, month, link, line, onBack, after }: { name: string; month:
     <p role="status">{said}</p><button type="button" className="ck-link" onClick={onBack}>리포트 고치기</button>{after}</div>;
 }
 
-export default function ReportEditor({ name, month, history, initial, height, draftKey, poseBase, camera = true, send, onSave, after }: ReportEditorProps) {
+export default function ReportEditor({ name, month, history, initial, height, male, draftKey, poseBase, camera = true, send, onSave, after }: ReportEditorProps) {
   const [d, setD] = useState(initial), [found, setFound] = useState<Draft | null>(null), [ready, setReady] = useState(!draftKey), [seed, setSeed] = useState(0), [look, setLook] = useState(false), [busy, setBusy] = useState(''), [err, setErr] = useState(''), [link, setLink] = useState('');
   const touched = useRef(false), r = d.report, has = blocksOf(r), past = history.filter(h => h.month < month);
   useEffect(() => {
@@ -115,13 +115,15 @@ export default function ReportEditor({ name, month, history, initial, height, dr
   const lastOf = (k: keyof Draft['body']) => past.filter(h => h[k] != null).at(-1)?.[k];
 
   const noHeat = d.cautions.some(c => c === CAUTIONS[0] || c === CAUTIONS[1]);
-  const recs = RECOMMENDABLE.filter(m => !r.menus.some(x => x.id === m.id) && !(noHeat && m.heat)), rec = r.rec && menuOf(r.rec.id);
+  const ok = (m: (typeof MENUS)[number]) => !(noHeat && m.heat) && !(m.women && male) && !(m.clinic && (d.cautions.includes(CAUTIONS[0]) || d.cautions.includes(CAUTIONS[2])));
+  const recs = RECOMMENDABLE.filter(m => !r.menus.some(x => x.id === m.id) && ok(m)), rec = r.rec && menuOf(r.rec.id);
   const weight = d.body.weight ?? lastOf('weight'), low = r.goalWeight && height ? r.goalWeight / (height / 100) ** 2 < 18.5 : false;
   const need = missing(r.checks ?? []);
 
   const save = async () => {
     if (!r.menus.length) return setErr('이용한 관리를 하나 이상 골라 주세요.');
     if (!hasContent(r, d.body)) return setErr('고객에게 보여 줄 내용이 아직 없어요. 사진, 인바디, 소견 가운데 하나는 넣어 주세요.');
+    if (rec && !ok(rec)) return setErr(`${rec.name}는 이 고객에게 권할 수 없어요. 추천 관리를 바꿔 주세요.`);
     setErr(''); setBusy('저장하는 중이에요');
     try {
       const ready = send ? await uploadShots(d, send, (x, n, all) => { setD(x); setBusy(`사진 올리는 중 ${n} / ${all}`); }) : d;
@@ -197,10 +199,10 @@ export default function ReportEditor({ name, month, history, initial, height, dr
       <Part title="추천 관리" done={rec}>
         <p>이 고객에게 정말 도움이 될 것 하나만 골라 주세요.</p>
         <Chips label="추천할 관리" items={recs} on={x => r.rec?.id === x} onPick={x => set({ rec: r.rec?.id === x ? undefined : { id: x, why: menuOf(x)?.why?.[0].id } })} />
-        {rec && r.rec && <><h3>권하는 이유</h3><Chips label="권하는 이유" items={(rec.why ?? []).map(w => ({ id: w.id, name: w.label }))} on={x => r.rec?.why === x} onPick={why => set({ rec: { ...r.rec!, why } })} />
+        {rec && r.rec && <>{rec.tip && <p className="ck-stop">{rec.tip}</p>}<h3>권하는 이유</h3><Chips label="권하는 이유" items={(rec.why ?? []).map(w => ({ id: w.id, name: w.label }))} on={x => r.rec?.why === x} onPick={why => set({ rec: { ...r.rec!, why } })} />
           <Text label="지금 이 고객의 상태" hint={rec.why?.find(w => w.id === r.rec?.why)?.state} value={r.rec.state} onChange={state => set({ rec: { ...r.rec!, state } })} />
           <label className="ed-line"><span>체험 금액</span><input value={r.rec.price ?? ''} placeholder="예: 1회 50,000원" onChange={e => set({ rec: { ...r.rec!, price: e.target.value } })} /></label><p>비워 두면 채팅에서 안내한다고 나와요.</p>
-          {(r.menus.some(m => m.id === r.rec!.id) || (noHeat && rec.heat)) && <p className="ck-stop">이 고객에게 권할 수 없는 관리예요. 다른 것을 골라 주세요.</p>}</>}
+          {(r.menus.some(m => m.id === r.rec!.id) || !ok(rec)) && <p className="ck-stop">이 고객에게 권할 수 없는 관리예요. 다른 것을 골라 주세요.</p>}</>}
       </Part>
       <Part title="슬림마인드 안내" done={!d.slim || rec}><label className="ck-show"><input type="checkbox" checked={d.slim} onChange={e => up(x => ({ ...x, slim: e.target.checked }))} /><span>바디코드를 아직 안 해 봤어요<small>켜 두면 리포트 끝에 안내가 나와요</small></span></label></Part>
     </>}

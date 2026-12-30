@@ -40,7 +40,7 @@ function Write() {
     <div className="max-w-[680px] mx-auto mb-4"><Link href={`/customers/${id}`} className="inline-flex items-center min-h-[44px] text-gray-600">← {customer.name}님 정보</Link>
       <h1 className="text-2xl font-bold text-gray-900">{customer.name}님 {monthName(month)} 리포트</h1>
       <label className="flex items-center gap-3 mt-2 text-gray-600">리포트 월<input type="month" value={month} onChange={e => e.target.value && setMonth(e.target.value)} className="min-h-[44px] px-3 border border-gray-400 rounded-lg bg-white text-base" /></label></div>
-    <ReportEditor key={month} name={customer.name} month={month} history={bodiesOf(reports.filter(r => r.reportMonth !== month))} initial={initial} height={reports.findLast(r => r.height)?.height}
+    <ReportEditor key={month} name={customer.name} month={month} history={bodiesOf(reports.filter(r => r.reportMonth !== month))} initial={initial} height={reports.findLast(r => r.height)?.height} male={customer.gender === 'male'}
       draftKey={`${id}:${month}`} send={sendPhoto} onSave={save} after={<Link href={`/customers/${id}`} className="block text-center underline mt-4 min-h-[44px]">{customer.name}님 정보로 돌아가기</Link>} />
   </div>;
 }

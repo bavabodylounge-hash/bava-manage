@@ -100,6 +100,7 @@ export default function ReportView({ report: r, name, month, history, slimmind, 
     <p className="rv-kicker">담당 선생님이 한 가지만 추천해요</p><h2>{menu.name}</h2>
     <Row name="지금 상태">{filled(r.rec?.state) ? r.rec!.state : why.state}</Row><Row name="어떤 관리인가요">{menu.what}</Row><Row name={`${name}님께 좋은 이유`}>{why.good}</Row>
     {menu.trial && <Row name="이렇게 해 보세요">1회만 받아 보고, 달라진 점이 있는지 다음 방문 때 함께 확인해요.</Row>}
+    {menu.note && <p className="rv-small">{menu.note}</p>}
     <Row name="체험 금액">{filled(r.rec?.price) && r.rec!.price}</Row>
     <Trial name={name} menu={menu.name} priced={filled(r.rec?.price)} />
     <p className="rv-small">지금 이용권과 별도인 유료 관리예요. 느끼는 변화는 사람마다 달라요.</p>
