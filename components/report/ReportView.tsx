@@ -25,7 +25,7 @@ function Photo({ photo, view, label, now }: { photo: PosePhoto; view: View; labe
       <svg viewBox={`0 0 ${w} 1000`} role="img" aria-label={`${label} ${view === 'front' ? '앞' : '옆'}모습`}>
         <image href={photo.url} width={w} height={1000} />
         <g className="rv-line">
-          {view === 'front' ? [line('eR', 'eL'), line('sR', 'sL'), line('hR', 'hL')]
+          {!p.s && !p.sR ? null : view === 'front' ? [line('eR', 'eL'), line('sR', 'sL'), line('hR', 'hL')]
             : <><path d={`M${p.e.x} ${p.e.y}L${p.s.x} ${p.s.y}L${p.h.x} ${p.h.y}`} /><path className="guide" d={`M${p.s.x} 20V980`} /></>}
         </g>
         {Object.entries(p).map(([k, q]) => <circle key={k} cx={q.x} cy={q.y} r={7} className="rv-dot" />)}
@@ -40,6 +40,16 @@ const Feel = ({ name, a, b }: { name: string; a?: number; b?: number }) => b == 
   <div className="rv-feel"><b>{name}</b>{a != null && <><Dots n={a} /><span>에서</span></>}<Dots n={b} /></div>
 );
 const Row = ({ name, children }: { name: string; children?: ReactNode }) => children ? <div className="rv-row"><b>{name}</b><div>{children}</div></div> : null;
+
+const KAKAO = 'https://pf.kakao.com/_wxcAcG/chat';
+/** 카톡 채널은 글을 미리 채워 열 수 없어서, 신청 글을 복사해 두고 채팅창을 연다. */
+function Trial({ name, menu, priced }: { name: string; menu: string; priced: boolean }) {
+  const [copied, setCopied] = useState(false), text = `안녕하세요, ${name}이에요. ${menu} 체험을 신청할게요.`;
+  return <>
+    <a className="rv-btn" href={KAKAO} target="_blank" rel="noopener" onClick={() => { navigator.clipboard?.writeText(text).then(() => setCopied(true), () => {}); }}>체험 신청하기</a>
+    <p className="rv-after" aria-live="polite">{copied ? '신청 글을 복사했어요. 열린 채팅창에 붙여 넣고 보내 주세요.' : `바바 바디라운지 카카오톡 채널로 연결돼요.${priced ? '' : ' 체험 금액과 시간은 채팅에서 안내해 드려요.'}`}</p>
+  </>;
+}
 
 export interface ReportViewProps { report: Report2; name: string; month: string; history: Body[]; slimmind?: boolean; sample?: boolean }
 
@@ -85,6 +95,16 @@ export default function ReportView({ report: r, name, month, history, slimmind, 
     <p className="rv-small">같은 방법으로 재도 조금씩 달라져요. 그래서 작은 차이는 거의 같다고 적어요.{checks.some(i => i.id === 'cell') && ' 셀룰라이트는 많은 분에게 있는 자연스러운 피부 모양이에요.'}</p>
   </>);
 
+  const menu = r.rec && menuOf(r.rec.id), why = menu?.why?.find(w => w.id === r.rec?.why) ?? menu?.why?.[0];
+  add('rec', menu && why, menu && why && <>
+    <p className="rv-kicker">담당 선생님이 한 가지만 추천해요</p><h2>{menu.name}</h2>
+    <Row name="지금 상태">{filled(r.rec?.state) ? r.rec!.state : why.state}</Row><Row name="어떤 관리인가요">{menu.what}</Row><Row name={`${name}님께 좋은 이유`}>{why.good}</Row>
+    {menu.trial && <Row name="이렇게 해 보세요">1회만 받아 보고, 달라진 점이 있는지 다음 방문 때 함께 확인해요.</Row>}
+    <Row name="체험 금액">{filled(r.rec?.price) && r.rec!.price}</Row>
+    <Trial name={name} menu={menu.name} priced={filled(r.rec?.price)} />
+    <p className="rv-small">지금 이용권과 별도인 유료 관리예요. 느끼는 변화는 사람마다 달라요.</p>
+  </>, 'rec');
+
   add('voice', filled(r.said0) && filled(r.said1), <>
     <h2>하신 말씀이 달라졌어요</h2>
     <div className="rv-voice"><p><span>처음</span>{r.said0}</p><p><span>이번 달</span>{r.said1}</p></div>
@@ -125,7 +145,7 @@ export default function ReportView({ report: r, name, month, history, slimmind, 
   add('why', has.has('move') && r.stage, <>
     <h2>왜 지금 이 운동일까요?</h2>
     <div className="rv-steps">{STAGES.map((g, i) => <div key={g.name} className={i + 1 === r.stage ? 'me' : ''}><em>{i + 1 < r.stage! ? '지나왔어요' : i + 1 === r.stage ? '지금 여기' : '다음'}</em><b>{i + 1}. {g.name}</b>{g.text}</div>)}</div>
-    <div className="rv-two"><p><b>지금 쉬면</b>아직 몸에 익기 전이라 예전 자세로 돌아가기 쉬워요.</p>
+    <div className="rv-two"><p><b>지금 쉬면</b>{filled(r.rest) ? r.rest : '아직 몸에 익기 전이라 예전 자세로 돌아가기 쉬워요.'}</p>
       <p><b>이 단계를 마치면</b>{r.stage === 1 ? '찾은 근육으로 오래 버티는 연습을 시작해요.' : r.stage === 2 ? '계단이나 앉기처럼 매일 하는 움직임에 옮겨요.' : '혼자서도 이어 갈 수 있는 몸이 돼요.'}</p></div>
     {filled(r.wish) && <p className="rv-wish">{`"${r.wish}"`}<br />처음 하신 이 말씀에 가까워지려고 하는 운동이에요.</p>}
   </>, 'deep');
@@ -136,15 +156,6 @@ export default function ReportView({ report: r, name, month, history, slimmind, 
     {filled(r.mission) && <p className="rv-mission"><span>집에서는 이것 하나만</span>{r.mission}</p>}
     {again.length > 0 && <p className="rv-again"><span>다음 달에 다시 재 볼 것</span><b>{again.map(titleOf).join(', ')}</b></p>}
   </>);
-
-  const menu = r.rec && menuOf(r.rec.id), why = menu?.why?.find(w => w.id === r.rec?.why) ?? menu?.why?.[0];
-  add('rec', menu && why, menu && why && <>
-    <p className="rv-kicker">담당 선생님이 한 가지만 추천해요</p><h2>{menu.name}</h2>
-    <Row name="지금 상태">{filled(r.rec?.state) ? r.rec!.state : why.state}</Row><Row name="어떤 관리인가요">{menu.what}</Row><Row name={`${name}님께 좋은 이유`}>{why.good}</Row>
-    {menu.trial && <Row name="이렇게 해 보세요">1회만 받아 보고, 달라진 점이 있는지 다음 방문 때 함께 확인해요.</Row>}
-    <a className="rv-btn" href="https://pf.kakao.com/_wxcAcG/chat" target="_blank" rel="noopener">카톡으로 물어보기</a>
-    <p className="rv-small">지금 이용권과 별도인 유료 관리예요. 느끼는 변화는 사람마다 달라요.</p>
-  </>, 'rec');
 
   add('slim', slimmind, (
     <a className="rv-slim" href="https://slimmind.kr/babalounge?utm_source=report" target="_blank" rel="noopener"><div className="rv-in">

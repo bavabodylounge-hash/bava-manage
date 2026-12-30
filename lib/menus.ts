@@ -16,7 +16,7 @@ export interface Menu {
 }
 
 export const MENUS: Menu[] = [
-  { id: 'allpass', name: '올패스 100분', blocks: ['move', 'body', 'circ'], type: 'pilatesPt', heat: true,
+  { id: 'allpass', name: '올패스 100분', blocks: ['move', 'body', 'circ'], type: 'pilatesPt', heat: true, trial: true,
     what: '운동 30분, 부위별 바디관리 40분, 순환디톡스 30분을 한 번 방문으로 끝내요.',
     why: [
       { id: 'all', label: '운동과 풀기가 모두 필요함', state: '운동도 필요하고, 단단한 곳을 풀어 주는 시간도 필요해요.', good: '따로 다니지 않아도 한 번 방문에 운동하고, 풀고, 쉬고 갈 수 있어요.' },

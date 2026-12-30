@@ -1,4 +1,6 @@
-import { angleNoise, girthNoise, titleOf, verdict, type CheckItem } from './checks';
+import type { MonthlyReport, ReportProgram } from '@/types';
+import { PROGRAM_LABELS } from '@/types';
+import { angleNoise, girthNoise, hasValue, nextMonth, titleOf, verdict, type CheckItem } from './checks';
 import { menuOf, REWARD, type Block } from './menus';
 
 export interface Pt { x: number; y: number }
@@ -25,7 +27,9 @@ export interface Report2 {
   mission?: string;
   coach?: string; nextDate?: string;
   /** state: 직원이 직접 적은 지금 상태. 없으면 이유에 맞는 기본 문장을 쓴다. */
-  rec?: { id: string; why?: string; state?: string };
+  rec?: { id: string; why?: string; state?: string; price?: string };
+  /** '지금 쉬면' 뒤에 나오는 말 */
+  rest?: string;
   openUntil?: string;
 }
 
@@ -71,7 +75,7 @@ export function poseChanges(r: Report2): Change[] {
   const out: Change[] = [];
   for (const view of ['front', 'side'] as View[]) {
     const { before, now } = r.photos?.[view] ?? {};
-    if (!before || !now) continue;
+    if (!before || !now || !Object.keys(before.pts).length || !Object.keys(now.pts).length) continue;
     const a = measure(view, before), b = measure(view, now);
     for (const [key, name, plain] of ANGLES[view]) {
       const x = r1(Math.abs(a[key]!)), y = r1(Math.abs(b[key]!)), d = r1(y - x), same = Math.abs(d) < angleNoise(key);
@@ -143,3 +147,40 @@ export function headline(r: Report2, history: Body[], month: string): string {
   if (r.visits) return `이번 달 ${r.visits}번 함께했어요`;
   return history.filter(h => h.month < month).length ? '이번 달 기록을 전해 드려요' : '첫 기록을 시작했어요';
 }
+
+/* ── 저장과 이어 쓰기 ── */
+/** 지난 리포트에서 이번 달로 이어지는 것만 옮긴다. 지난달의 '지금'이 이번 달의 '전'이 된다. */
+export function carryOver(p?: Report2): Report2 {
+  if (!p) return { menus: [] };
+  const photos = Object.fromEntries(Object.entries(p.photos ?? {}).map(([v, x]) => [v, { before: x?.now ?? x?.before }]));
+  return {
+    menus: p.menus, photos, checks: nextMonth(p.checks ?? []), stage: p.stage, wish: p.wish, goalWeight: p.goalWeight, coach: p.coach, prepost: p.prepost,
+    said0: p.said1 || p.said0,
+    body: { area: p.body?.area, before: p.body?.now ?? p.body?.before },
+    circ: { heavy0: p.circ?.heavy1 ?? p.circ?.heavy0, fresh0: p.circ?.fresh1 ?? p.circ?.fresh0 },
+    scalp: { tight0: p.scalp?.tight1 ?? p.scalp?.tight0 },
+  };
+}
+/** 한 달에 리포트가 둘이면 새 양식의 값을 쓴다. */
+export function bodiesOf(reports: Partial<MonthlyReport>[]): Body[] {
+  const months = new Map<string, Body>();
+  for (const r of [...reports].sort((a, b) => Number(!!a.v2) - Number(!!b.v2))) {
+    if (!r.reportMonth) continue;
+    const { weight, bodyFat, muscleMass, fatMass, visceral, bmr } = r;
+    months.set(r.reportMonth, { month: r.reportMonth, weight, bodyFat, muscleMass, fatMass, visceral, bmr });
+  }
+  return [...months.values()].sort((a, b) => a.month.localeCompare(b.month));
+}
+/** 홈의 재등록 알림이 쓰는 예전 분류 */
+export const programsOf = (r: Report2): ReportProgram[] => r.menus.flatMap(m => {
+  const type = menuOf(m.id)?.type;
+  return type ? [{ programType: type, programLabel: menuOf(m.id)!.name || PROGRAM_LABELS[type], currentSession: m.total != null && m.left != null ? Math.max(0, m.total - m.left) : undefined, remainingSessions: m.left }] : [];
+});
+/** 고객 주소로 나가기 전에, 고객이 허락하지 않은 확인 사진을 뺀다. */
+export const forCustomer = (r: Report2): Report2 => ({
+  ...r, checks: r.checks?.filter(i => hasValue(i.id, i.now) || i.next).map(i => i.showPhoto ? i : { ...i, before: i.before && { ...i.before, photo: undefined }, now: i.now && { ...i.now, photo: undefined } }),
+});
+/** 이용한 관리 말고 고객에게 보여 줄 것이 하나라도 있는가 */
+export const hasContent = (r: Report2, body: Omit<Body, 'month'>) =>
+  Object.values(body).some(v => v != null) || Object.values(r.photos ?? {}).some(v => v?.now) || (r.checks ?? []).some(i => hasValue(i.id, i.now)) ||
+  [r.found, r.reason, r.changed, r.bodyFound, r.next, r.mission, r.comfort, r.said1, r.circ?.said, r.scalp?.said, r.solo?.skill].some(filled) || !!r.body?.now || !!r.circ?.cares?.length;

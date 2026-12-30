@@ -69,7 +69,7 @@ export default function CustomerDetailPage() {
   return (
     <div className="space-y-6">
       {/* 상단 헤더 */}
-      <div className="flex items-start justify-between">
+      <div className="flex flex-wrap gap-3 items-start justify-between">
         <div className="flex items-center gap-3">
           <button onClick={() => router.back()} className="text-gray-400 hover:text-gray-600">← 뒤로</button>
           <div>
@@ -82,12 +82,12 @@ export default function CustomerDetailPage() {
             <p className="text-gray-500 text-sm">{customer.phone} · 담당: {customer.trainerName}</p>
           </div>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2 w-full sm:w-auto">
           {customer.status === 'active' && (
             <>
-              <Link href={`/customers/${id}/report/new`}
-                className="px-3 py-2 bava-gradient text-white rounded-xl text-sm font-semibold shadow-md hover:shadow-lg transition-all">
-                + 월별 리포트 작성
+              <Link href={`/customers/${id}/report/write`}
+                className="w-full sm:w-auto text-center px-4 py-3 bava-gradient text-white rounded-xl text-base font-semibold shadow-md hover:shadow-lg transition-all">
+                이번 달 리포트 쓰기
               </Link>
               <button onClick={() => setShowEndModal(true)}
                 className="px-3 py-2 border border-gray-300 text-gray-600 rounded-xl text-sm hover:bg-gray-50 transition-colors">
@@ -167,7 +167,7 @@ export default function CustomerDetailPage() {
           <h2 className="font-bold text-gray-700">📋 월별 리포트</h2>
           {customer.status === 'active' && (
             <Link href={`/customers/${id}/report/new`}
-              className="text-purple-600 text-sm hover:underline">+ 이번 달 작성</Link>
+              className="text-gray-500 text-sm hover:underline">예전 양식으로 쓰기</Link>
           )}
         </div>
         {reports.length === 0 ? (
@@ -296,10 +296,10 @@ function ReportCard({
     <>
       <div className="border border-gray-100 rounded-xl overflow-hidden">
         {/* 헤더 행 */}
-        <div className="flex items-center justify-between px-4 py-3 cursor-pointer hover:bg-gray-50 transition-colors" onClick={() => setOpen(o => !o)}>
+        <div className="flex flex-wrap gap-2 items-center justify-between px-4 py-3 cursor-pointer hover:bg-gray-50 transition-colors" onClick={() => setOpen(o => !o)}>
           <div className="flex items-center gap-3 flex-wrap">
             <span className="text-sm font-bold text-purple-700">{report.reportMonth}</span>
-            <span className="text-sm text-gray-700">{report.weight}kg</span>
+            {report.weight != null && <span className="text-sm text-gray-700">{report.weight}kg</span>}
             {programs.map(prog => (
               <span key={prog.programType} className="text-xs bg-blue-50 text-blue-600 px-2 py-0.5 rounded-full">
                 {PROGRAM_EMOJIS[prog.programType]} {prog.programLabel}
@@ -309,26 +309,26 @@ function ReportCard({
               <span className="text-xs bg-purple-100 text-purple-600 px-2 py-0.5 rounded-full">AI ✓</span>
             )}
           </div>
-          <div className="flex items-center gap-2">
-            <Link href={`/customers/${customerId}/report/${report.id}/edit`}
+          <div className="flex flex-wrap items-center gap-2">
+            <Link href={report.v2 ? `/customers/${customerId}/report/write?report=${report.id}` : `/customers/${customerId}/report/${report.id}/edit`}
               onClick={e => e.stopPropagation()}
-              className="text-xs text-gray-500 border border-gray-200 px-2 py-1 rounded-lg hover:bg-gray-50 transition-colors">
+              className="text-sm text-gray-600 border border-gray-300 px-3 py-2 rounded-lg hover:bg-gray-50 transition-colors">
               ✏️ 수정
             </Link>
-            {/* AI 평가 버튼 */}
-            <button
+            {/* AI 평가 버튼: 새 양식은 선생님 소견을 직접 쓴다 */}
+            {!report.v2 && <button
               onClick={handleAiEvaluation}
               className="text-xs text-white bg-purple-600 hover:bg-purple-700 px-2 py-1 rounded-lg transition-colors flex items-center gap-1 font-semibold">
               🤖 {(aiFeedback || aiDirection) ? 'AI 평가 보기' : 'AI 평가 생성'}
-            </button>
+            </button>}
             <button onClick={e => { e.stopPropagation(); onShare(); }}
-              className="text-xs text-green-600 border border-green-200 px-2 py-1 rounded-lg hover:bg-green-50 transition-colors">
+              className="text-sm text-green-700 border border-green-300 px-3 py-2 rounded-lg hover:bg-green-50 transition-colors">
               🔗 카톡
             </button>
-            <button onClick={e => { e.stopPropagation(); onDownload(); }}
+            {report.v2 ? <a href={`/share/${report.id}`} target="_blank" rel="noopener" onClick={e => e.stopPropagation()} className="text-sm text-purple-700 border border-purple-300 px-3 py-2 rounded-lg">고객 화면</a> : <button onClick={e => { e.stopPropagation(); onDownload(); }}
               className="text-xs text-purple-600 border border-purple-200 px-2 py-1 rounded-lg hover:bg-purple-50 transition-colors">
               PDF
-            </button>
+            </button>}
             <span className="text-gray-400 text-sm">{open ? '▲' : '▼'}</span>
           </div>
         </div>

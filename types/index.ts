@@ -60,6 +60,14 @@ export interface MonthlyReport {
   // 이번 달 미션 하나
   monthlyMission?: string;
 
+  // 새 양식: 고객 화면은 v2로 그린다. cautions는 직원만 본다.
+  v2?: import('@/lib/report2').Report2;
+  slim?: boolean;
+  cautions?: string[];
+  fatMass?: number;
+  visceral?: number;
+  bmr?: number;
+
   // 영양 계산 결과 (선택 저장)
   nutrition?: NutritionInfo;
 }

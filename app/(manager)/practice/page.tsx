@@ -1,5 +1,5 @@
-import CheckPractice from '@/components/report/CheckPractice';
+import ReportPractice from '@/components/report/ReportPractice';
 
 export default function PracticePage() {
-  return <CheckPractice />;
+  return <ReportPractice />;
 }

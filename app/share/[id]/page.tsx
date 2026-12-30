@@ -1,6 +1,8 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
+import ReportView from '@/components/report/ReportView';
+import { bodiesOf } from '@/lib/report2';
 import { MonthlyReport, ReportProgram, PROGRAM_EMOJIS } from '@/types';
 
 export default function ShareReportPage() {
@@ -35,6 +37,8 @@ export default function ShareReportPage() {
       </div>
     </div>
   );
+
+  if (report.v2) return <ReportView report={report.v2} name={report.customerName} month={report.reportMonth} history={bodiesOf(allReports)} slimmind={report.slim} />;
 
   // BMI 계산
   let bmiText = '';
