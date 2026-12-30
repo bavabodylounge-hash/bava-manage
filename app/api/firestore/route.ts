@@ -27,7 +27,7 @@ export async function POST(req: NextRequest) {
     const { action, collection, docId, data, where: w } = body;
     if (!COLLECTIONS.includes(collection)) return NextResponse.json({ error: 'unknown collection' }, { status: 400 });
     if (action === 'delete' && role !== 'owner') {
-      return NextResponse.json({ error: '삭제는 대표 비밀번호로 로그인해야 할 수 있어요.' }, { status: 403 });
+      return NextResponse.json({ error: '삭제는 대표 링크로 등록한 기기에서만 할 수 있어요.' }, { status: 403 });
     }
     const db = getAdminDb();
 
