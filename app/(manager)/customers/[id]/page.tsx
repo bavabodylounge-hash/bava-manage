@@ -34,7 +34,12 @@ export default function CustomerDetailPage() {
 
   const handleDelete = async () => {
     if (!confirm(`${customer?.name} 고객을 삭제하시겠습니까? 모든 리포트도 함께 삭제됩니다.`)) return;
-    await deleteCustomer(id);
+    try {
+      await deleteCustomer(id);
+    } catch (e) {
+      alert(e instanceof Error ? e.message : '삭제하지 못했어요.');
+      return;
+    }
     router.push('/customers');
   };
 

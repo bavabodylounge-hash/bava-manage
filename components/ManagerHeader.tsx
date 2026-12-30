@@ -1,3 +1,10 @@
+'use client';
+
+const logout = async () => {
+  await fetch('/api/login', { method: 'DELETE' });
+  window.location.href = '/login';
+};
+
 export default function ManagerHeader() {
   return (
     <header className="bava-gradient text-white shadow-lg no-print">
@@ -13,6 +20,7 @@ export default function ManagerHeader() {
           <a href="/" className="px-3 py-1.5 rounded-lg text-sm hover:bg-white/20 transition-colors">홈</a>
           <a href="/customers" className="px-3 py-1.5 rounded-lg text-sm hover:bg-white/20 transition-colors">고객 목록</a>
           <a href="/customers/new" className="px-3 py-1.5 rounded-lg text-sm bg-white/20 hover:bg-white/30 transition-colors font-semibold">+ 신규 등록</a>
+          <button onClick={logout} className="px-3 py-1.5 rounded-lg text-sm hover:bg-white/20 transition-colors">로그아웃</button>
         </nav>
       </div>
     </header>

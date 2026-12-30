@@ -1,7 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { getReport, getCustomerReports } from '@/lib/firestoreClient';
 import { MonthlyReport, ReportProgram, PROGRAM_EMOJIS } from '@/types';
 
 export default function ShareReportPage() {
@@ -11,13 +10,12 @@ export default function ShareReportPage() {
   const [loading, setLoading]     = useState(true);
 
   useEffect(() => {
-    getReport(id)
-      .then(async (r) => {
-        if (!r) return;
+    fetch(`/api/share/${id}`)
+      .then(async (res) => {
+        if (!res.ok) return;
+        const { report: r, history } = await res.json() as { report: MonthlyReport; history: MonthlyReport[] };
         setReport(r);
-        // 히스토리용 전체 리포트 로드
-        const all = await getCustomerReports(r.customerId);
-        setAllReports(all);
+        setAllReports(history);
       })
       .catch(console.error)
       .finally(() => setLoading(false));

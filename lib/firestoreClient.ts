@@ -10,6 +10,7 @@ async function callFirestore<T = unknown>(body: Record<string, unknown>): Promis
     body: JSON.stringify(body),
   });
 
+  if (res.status === 401) window.location.href = '/login';
   const json = await res.json() as { error?: string } & T;
 
   if (!res.ok) {

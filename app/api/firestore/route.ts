@@ -5,25 +5,17 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebaseAdmin';
 import { FieldValue } from 'firebase-admin/firestore';
+import { loginRequired, roleOf } from '@/lib/requireSession';
+
+const COLLECTIONS = ['bava_customers', 'bava_reports'];
 
 function cleanUndefined(obj: Record<string, unknown>): Record<string, unknown> {
   return Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== undefined));
 }
 
-export async function GET() {
-  try {
-    const db = getAdminDb();
-    // 쓰기 테스트
-    const ref = db.collection('_diag').doc('test');
-    await ref.set({ ts: Date.now(), ok: true });
-    await ref.delete();
-    return NextResponse.json({ status: '✅ Admin SDK 정상 작동', sdk: 'firebase-admin' });
-  } catch (e) {
-    return NextResponse.json({ status: '❌ 실패', error: String(e) }, { status: 500 });
-  }
-}
-
 export async function POST(req: NextRequest) {
+  const role = roleOf(req);
+  if (!role) return loginRequired();
   try {
     const body = await req.json() as {
       action: string;
@@ -33,6 +25,10 @@ export async function POST(req: NextRequest) {
       where?: { field: string; value: string };
     };
     const { action, collection, docId, data, where: w } = body;
+    if (!COLLECTIONS.includes(collection)) return NextResponse.json({ error: 'unknown collection' }, { status: 400 });
+    if (action === 'delete' && role !== 'owner') {
+      return NextResponse.json({ error: '삭제는 대표 비밀번호로 로그인해야 할 수 있어요.' }, { status: 403 });
+    }
     const db = getAdminDb();
 
     switch (action) {

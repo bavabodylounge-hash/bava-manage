@@ -229,23 +229,7 @@ export async function generateMonthlyPDF(
     y += 7;
   }
 
-  // ── 이번 달 성향 & 메모 ──
-  if (report.personality || report.monthlyNote) {
-    y = drawSectionTitle(doc, '📝  매니저 메모', y);
-    if (report.personality) {
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(8);
-      setColor(doc, C.gray);
-      doc.text('고객 성향:', leftX, y);
-      doc.setFont('helvetica', 'normal');
-      setColor(doc, C.dark);
-      doc.text(report.personality, leftX + 22, y);
-      y += 7;
-    }
-    if (report.monthlyNote) {
-      y = drawTextBox(doc, report.monthlyNote, leftX, y, pw - 25, C.lightGray);
-    }
-  }
+  // 직원 메모(성향, 특이사항)는 고객에게 전달될 수 있는 PDF에 넣지 않는다.
 
   // ── AI 코멘트 ──
   if (report.aiFeedback) {
