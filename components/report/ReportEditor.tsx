@@ -51,7 +51,7 @@ function PhotoPick({ label, url, busy, children, onFile, onRemove }: { label: st
 }
 
 const SIDE3 = ['귀', '어깨 옆', '골반 옆'];
-function BodyShot({ view, label, photo, poseBase, onChange }: { view: View; label: string; photo?: PosePhoto; poseBase?: string; onChange: (p?: PosePhoto, quiet?: boolean) => void }) {
+function BodyShot({ view, label, photo, poseBase, onBusy, onChange }: { onBusy: (on: boolean) => void; view: View; label: string; photo?: PosePhoto; poseBase?: string; onChange: (p?: PosePhoto, quiet?: boolean) => void }) {
   const [busy, setBusy] = useState(''), [note, setNote] = useState(''), [hide, setHide] = useState(false), [hand, setHand] = useState<PosePhoto['pts'][string][] | null>(null), run = useRef(0);
   const pick = async (f: File, old?: string) => {
     const id = ++run.current, live = () => run.current === id;
@@ -86,6 +86,9 @@ function BodyShot({ view, label, photo, poseBase, onChange }: { view: View; labe
     return () => { dead = true; };
   }, [old]);
   const cover = async (x: number, y: number) => { if (!photo) return; setHide(false); try { onChange({ ...photo, url: await hideFace(photo.url, { x, y, r: 0.075 }) }); setNote('얼굴을 가렸어요.'); } catch { setNote('얼굴을 가리지 못했어요. 사진을 다시 골라 주세요.'); } };
+  const tell = useRef(onBusy);
+  useEffect(() => { tell.current = onBusy; });
+  useEffect(() => { tell.current(!!busy); return () => tell.current(false); }, [busy]);
   const has = !!photo && Object.keys(photo.pts).length > 0;
   return <PhotoPick label={label} url={photo?.url} busy={busy || (photo ? '' : note)} onFile={pick} onRemove={() => { run.current++; setBusy(''); setNote(''); setHide(false); setHand(null); onChange(undefined); }}>
     {photo && (hand ? <Points names={SIDE3} x={{ photo: photo.url, pts: hand }} onChange={p => { const q = p ?? []; setHand(q); onChange({ ...photo, pts: q.length === 3 ? { e: q[0], s: q[1], h: q[2] } : {} }); }} />
@@ -114,6 +117,7 @@ function Sent({ name, month, link, line, onBack, after }: { name: string; month:
 
 export default function ReportEditor({ name, month, history, initial, height, male, draftKey, poseBase, camera = true, send, onSave, after }: ReportEditorProps) {
   const [d, setD] = useState(initial), [found, setFound] = useState<Draft | null>(null), [ready, setReady] = useState(!draftKey), [seed, setSeed] = useState(0), [look, setLook] = useState(false), [busy, setBusy] = useState(''), [err, setErr] = useState(''), [link, setLink] = useState('');
+  const working = useRef(new Set<string>()), mark = (k: string) => (on: boolean) => { if (on) working.current.add(k); else working.current.delete(k); };
   const touched = useRef(false), r = d.report, has = blocksOf(r), past = history.filter(h => h.month < month);
   useEffect(() => {
     if (!draftKey) return;
@@ -140,7 +144,7 @@ export default function ReportEditor({ name, month, history, initial, height, ma
     if (!r.menus.length) return setErr('이용한 관리를 하나 이상 골라 주세요.');
     if (!hasContent(r, d.body)) return setErr('고객에게 보여 줄 내용이 아직 없어요. 사진, 인바디, 소견 가운데 하나는 넣어 주세요.');
     if (rec && !ok(rec)) return setErr(`${rec.name}는 이 고객에게 권할 수 없어요. 추천 관리를 바꿔 주세요.`);
-    if (has.has('move') && unopened(r)) return setErr('예전 사진을 가져오는 중이에요. 잠시 뒤 다시 눌러 주세요.');
+    if (working.current.size || (has.has('move') && unopened(r))) return setErr('전신 사진에서 얼굴을 가리고 있어요. 끝난 뒤에 다시 눌러 주세요.');
     setErr(''); setBusy('저장하는 중이에요');
     try {
       const ready = send ? await uploadShots({ ...d, report: opened(r) }, send, (x, n, all) => { setD(x); setBusy(`사진 올리는 중 ${n} / ${all}`); }) : d;
@@ -172,7 +176,7 @@ export default function ReportEditor({ name, month, history, initial, height, ma
 
     {has.has('move') && <Part title="전신 사진 비교" done={r.photos?.side?.now || r.photos?.front?.now}>
       <p>휴대폰 앨범에서 골라 주세요. AI가 얼굴을 가리고 선을 그어요. 분석은 이 휴대폰 안에서만 해요.</p>
-      {(['side', 'front'] as View[]).map(v => <div key={v}><h3>{v === 'side' ? '옆모습' : '앞모습'}</h3><div className="ed-pair"><BodyShot view={v} label="4주 전" photo={r.photos?.[v]?.before} poseBase={poseBase} onChange={(p, q) => shot(v, 'before', p, q)} /><BodyShot view={v} label="지금" photo={r.photos?.[v]?.now} poseBase={poseBase} onChange={(p, q) => shot(v, 'now', p, q)} /></div></div>)}
+      {(['side', 'front'] as View[]).map(v => <div key={v}><h3>{v === 'side' ? '옆모습' : '앞모습'}</h3><div className="ed-pair"><BodyShot view={v} onBusy={mark(`${v}0`)} label="4주 전" photo={r.photos?.[v]?.before} poseBase={poseBase} onChange={(p, q) => shot(v, 'before', p, q)} /><BodyShot view={v} onBusy={mark(`${v}1`)} label="지금" photo={r.photos?.[v]?.now} poseBase={poseBase} onChange={(p, q) => shot(v, 'now', p, q)} /></div></div>)}
     </Part>}
 
     {(has.has('move') || has.has('body')) && <Part title="월말 비교" done={(r.checks ?? []).length > 0 && !need.length}>
