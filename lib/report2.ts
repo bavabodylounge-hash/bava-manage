@@ -1,3 +1,4 @@
+import { angleNoise, girthNoise, testNoise } from './checks';
 import { menuOf, REWARD, type Block } from './menus';
 
 export interface Pt { x: number; y: number }
@@ -11,10 +12,12 @@ export interface Report2 {
   visits?: number;
   photos?: Partial<Record<View, { before?: PosePhoto; now?: PosePhoto }>>;
   tests?: MoveTest[];
+  /** 맨몸 스쿼트에서 흔들린 곳. 빈 배열은 '흔들린 곳 없음', 없으면 '확인하지 않음' */
+  squat?: { before?: string[]; now?: string[] };
   stage?: number;
   found?: string; reason?: string; changed?: string; next?: string;
   bodyFound?: string; conclusion?: string;
-  body?: { area?: string; before?: string; now?: string; girth0?: number; girth1?: number; firmL0?: number; firmL1?: number; firmR0?: number; firmR1?: number };
+  body?: { area?: string; before?: string; now?: string; girth0?: number; girth1?: number; firmL0?: number; firmL1?: number; firmR0?: number; firmR1?: number; pain0?: number; pain1?: number };
   circ?: { cares?: string[]; heavy0?: number; heavy1?: number; fresh0?: number; fresh1?: number; said?: string };
   scalp?: { said?: string; tight0?: number; tight1?: number };
   solo?: { count?: number; skill?: string };
@@ -67,7 +70,7 @@ const ANGLES: Record<View, [string, string, string][]> = {
 };
 const WIDTHS: Record<View, [string, string][]> = { front: [['waist', '허리 폭'], ['hip', '엉덩이 폭']], side: [['depth', '옆에서 본 허리 두께']] };
 
-/** 2도보다 작은 각도와 3%보다 작은 폭 차이는 사진 오차로 본다. */
+/** 기준(lib/checks)보다 작은 각도와 3%보다 작은 폭 차이는 사진 오차로 본다. */
 export function poseChanges(r: Report2): Change[] {
   const out: Change[] = [];
   for (const view of ['front', 'side'] as View[]) {
@@ -75,7 +78,7 @@ export function poseChanges(r: Report2): Change[] {
     if (!before || !now) continue;
     const a = measure(view, before), b = measure(view, now);
     for (const [key, name, plain] of ANGLES[view]) {
-      const x = r1(Math.abs(a[key]!)), y = r1(Math.abs(b[key]!)), d = r1(y - x), same = Math.abs(d) < 2;
+      const x = r1(Math.abs(a[key]!)), y = r1(Math.abs(b[key]!)), d = r1(y - x), same = Math.abs(d) < angleNoise(key);
       out.push({ key, name, plain, before: `${x}도`, now: `${y}도`, tone: same ? 'same' : d < 0 ? 'good' : 'more', score: same ? 0 : -d,
         text: same ? '거의 같아요' : `${Math.abs(d)}도 ${d < 0 ? '좋아졌어요' : '커졌어요'}` });
     }
@@ -134,10 +137,10 @@ export function headline(r: Report2, history: Body[], month: string): string {
   const rows = bodyRows(history, month);
   const w = rows.find(x => x.key === 'weight')?.d, m = rows.find(x => x.key === 'muscleMass')?.d;
   if ((w != null && w <= -0.3) || (m != null && m >= 0.2)) return bodyTitle(rows);
-  const t = (r.tests ?? []).map(x => ({ x, d: Math.max(diff(x.r0, x.r1) ?? 0, diff(x.l0, x.l1) ?? 0) })).sort((a, b) => b.d - a.d)[0];
-  if (t && t.d > 0) return `${josa(t.x.name, '이', '가')} ${t.d}${t.x.unit} 늘었어요`;
+  const t = (r.tests ?? []).map(x => ({ x, d: Math.max(diff(x.r0, x.r1) ?? 0, diff(x.l0, x.l1) ?? 0) })).filter(t => t.d >= testNoise(t.x.name)).sort((a, b) => b.d - a.d)[0];
+  if (t) return `${josa(t.x.name, '이', '가')} ${t.d}${t.x.unit} 늘었어요`;
   const g = diff(r.body?.girth0, r.body?.girth1);
-  if (g != null && g < 0) return `${r.body?.area ?? ''} 둘레가 ${Math.abs(g)}cm 줄었어요`.trim();
+  if (g != null && g <= -girthNoise(r.body?.area)) return `${r.body?.area ?? ''} 둘레가 ${Math.abs(g)}cm 줄었어요`.trim();
   if (filled(r.solo?.skill)) return `혼자서도 ${r.solo!.skill}까지 해냈어요`;
   const heavy = diff(r.circ?.heavy0, r.circ?.heavy1);
   if (heavy != null && heavy < 0) return '몸이 전보다 가볍다고 하셨어요';
