@@ -24,7 +24,8 @@ export interface Report2 {
   goalWeight?: number;
   mission?: string;
   coach?: string; nextDate?: string;
-  rec?: { id: string; why?: string };
+  /** state: 직원이 직접 적은 지금 상태. 없으면 이유에 맞는 기본 문장을 쓴다. */
+  rec?: { id: string; why?: string; state?: string };
   openUntil?: string;
 }
 

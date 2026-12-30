@@ -9,6 +9,7 @@ const STAGES = [
   { name: '버티기', text: '양쪽이 똑같이 오래 버티기' },
   { name: '생활에서 쓰기', text: '계단과 앉기에서 저절로 쓰기' },
 ];
+type Tone = 'deep' | 'rec' | 'raw';
 const day = (s: string) => { const [, m, d] = s.split('-').map(Number); return `${m}월 ${d}일`; };
 
 function Photo({ photo, view, label, now }: { photo: PosePhoto; view: View; label: string; now?: boolean }) {
@@ -56,8 +57,8 @@ export default function ReportView({ report: r, name, month, history, slimmind, 
   const still = changes.filter(c => c.tone === 'same');
   const tests = has.has('move') ? (r.tests ?? []).filter(t => t.l1 != null || t.r1 != null) : [];
   const hasFirst = rows.some(x => x.first != null), hasPrev = rows.some(x => x.prev != null);
-  const sections: { key: string; tone?: 'deep' | 'raw'; node: ReactNode }[] = [];
-  const add = (key: string, ok: unknown, node: ReactNode, tone?: 'deep' | 'raw') => { if (ok) sections.push({ key, node, tone }); };
+  const sections: { key: string; tone?: Tone; node: ReactNode }[] = [];
+  const add = (key: string, ok: unknown, node: ReactNode, tone?: Tone) => { if (ok) sections.push({ key, node, tone }); };
   const changeRow = (c: (typeof changes)[number]) => (
     <div className="rv-change" key={c.key}><b>{c.name}</b><strong className={c.tone}>{c.text}</strong><span>전 {c.before}, 지금 {c.now}</span></div>
   );
@@ -139,11 +140,11 @@ export default function ReportView({ report: r, name, month, history, slimmind, 
   const menu = r.rec && menuOf(r.rec.id), why = menu?.why?.find(w => w.id === r.rec?.why) ?? menu?.why?.[0];
   add('rec', menu && why, menu && why && <>
     <p className="rv-kicker">담당 선생님이 한 가지만 추천해요</p><h2>{menu.name}</h2>
-    <Row name="지금 상태">{why.state}</Row><Row name="어떤 관리인가요">{menu.what}</Row><Row name={`${name}님께 좋은 이유`}>{why.good}</Row>
+    <Row name="지금 상태">{filled(r.rec?.state) ? r.rec!.state : why.state}</Row><Row name="어떤 관리인가요">{menu.what}</Row><Row name={`${name}님께 좋은 이유`}>{why.good}</Row>
     {menu.trial && <Row name="이렇게 해 보세요">1회만 받아 보고, 달라진 점이 있는지 다음 방문 때 함께 확인해요.</Row>}
     <a className="rv-btn" href="https://pf.kakao.com/_wxcAcG/chat" target="_blank" rel="noopener">카톡으로 물어보기</a>
     <p className="rv-small">지금 이용권과 별도인 유료 관리예요. 느끼는 변화는 사람마다 달라요.</p>
-  </>);
+  </>, 'rec');
 
   add('slim', slimmind, (
     <a className="rv-slim" href="https://slimmind.kr/babalounge?utm_source=report" target="_blank" rel="noopener"><div className="rv-in">
