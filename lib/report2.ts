@@ -1,23 +1,20 @@
-import { angleNoise, girthNoise, testNoise } from './checks';
+import { angleNoise, girthNoise, titleOf, verdict, type CheckItem } from './checks';
 import { menuOf, REWARD, type Block } from './menus';
 
 export interface Pt { x: number; y: number }
 /** 얼굴을 가린 사진과 AI가 찾은 점. 좌표는 0~1 */
 export interface PosePhoto { url: string; ratio: number; pts: Record<string, Pt>; waist?: number; hip?: number; facing?: number }
 export type View = 'front' | 'side';
-export interface MoveTest { name: string; unit: string; l0?: number; l1?: number; r0?: number; r1?: number }
 
 export interface Report2 {
   menus: { id: string; total?: number; left?: number }[];
   visits?: number;
   photos?: Partial<Record<View, { before?: PosePhoto; now?: PosePhoto }>>;
-  tests?: MoveTest[];
-  /** 맨몸 스쿼트에서 흔들린 곳. 빈 배열은 '흔들린 곳 없음', 없으면 '확인하지 않음' */
-  squat?: { before?: string[]; now?: string[] };
+  checks?: CheckItem[];
   stage?: number;
   found?: string; reason?: string; changed?: string; next?: string;
   bodyFound?: string; conclusion?: string;
-  body?: { area?: string; before?: string; now?: string; girth0?: number; girth1?: number; firmL0?: number; firmL1?: number; firmR0?: number; firmR1?: number; pain0?: number; pain1?: number };
+  body?: { area?: string; before?: string; now?: string; girth0?: number; girth1?: number; firmL0?: number; firmL1?: number; firmR0?: number; firmR1?: number };
   circ?: { cares?: string[]; heavy0?: number; heavy1?: number; fresh0?: number; fresh1?: number; said?: string };
   scalp?: { said?: string; tight0?: number; tight1?: number };
   solo?: { count?: number; skill?: string };
@@ -47,7 +44,6 @@ export const filled = (s?: string) => !!s?.trim();
 export const monthName = (ym: string) => `${Number(ym.slice(5))}월`;
 export const blocksOf = (r: Report2) => new Set<Block>(r.menus.flatMap(m => menuOf(m.id)?.blocks ?? []));
 export const diff = (a?: number, b?: number) => (a == null || b == null ? null : r1(b - a));
-const josa = (word: string, a: string, b: string) => word + ((word.charCodeAt(word.length - 1) - 44032) % 28 > 0 ? a : b);
 
 /* ── 자세 비교 ── */
 const deg = (y: number, x: number) => (Math.atan2(y, x) * 180) / Math.PI;
@@ -137,8 +133,8 @@ export function headline(r: Report2, history: Body[], month: string): string {
   const rows = bodyRows(history, month);
   const w = rows.find(x => x.key === 'weight')?.d, m = rows.find(x => x.key === 'muscleMass')?.d;
   if ((w != null && w <= -0.3) || (m != null && m >= 0.2)) return bodyTitle(rows);
-  const t = (r.tests ?? []).map(x => ({ x, d: Math.max(diff(x.r0, x.r1) ?? 0, diff(x.l0, x.l1) ?? 0) })).filter(t => t.d >= testNoise(t.x.name)).sort((a, b) => b.d - a.d)[0];
-  if (t) return `${josa(t.x.name, '이', '가')} ${t.d}${t.x.unit} 늘었어요`;
+  const c = (r.checks ?? []).map(i => ({ i, v: verdict(i) })).filter(x => x.i.id !== 'cell' && x.v?.tone === 'good').sort((a, b) => b.v!.score - a.v!.score)[0];
+  if (c) return `${titleOf(c.i)}, ${c.v!.text}`;
   const g = diff(r.body?.girth0, r.body?.girth1);
   if (g != null && g <= -girthNoise(r.body?.area)) return `${r.body?.area ?? ''} 둘레가 ${Math.abs(g)}cm 줄었어요`.trim();
   if (filled(r.solo?.skill)) return `혼자서도 ${r.solo!.skill}까지 해냈어요`;

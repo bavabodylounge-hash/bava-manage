@@ -1,8 +1,9 @@
 'use client';
 import { useState, type ReactNode } from 'react';
-import { girthNoise, PAIN_NOISE, testNoise } from '@/lib/checks';
+import { girthNoise, titleOf } from '@/lib/checks';
 import { menuOf } from '@/lib/menus';
-import { blocksOf, bodyRows, bodyTitle, diff, filled, goalOf, headline, monthName, poseChanges, type Body, type MoveTest, type PosePhoto, type Report2, type View } from '@/lib/report2';
+import { blocksOf, bodyRows, bodyTitle, diff, filled, goalOf, headline, monthName, poseChanges, type Body, type PosePhoto, type Report2, type View } from '@/lib/report2';
+import CheckResults, { shownChecks } from './CheckResults';
 import './report.css';
 
 const STAGES = [
@@ -11,21 +12,6 @@ const STAGES = [
   { name: '생활에서 쓰기', text: '계단과 앉기에서 저절로 쓰기' },
 ];
 type Tone = 'deep' | 'rec' | 'raw';
-/** 기준보다 작은 차이를 좋아졌다고 쓰지 않는다. */
-const testText = (t: MoveTest) => {
-  const min = testNoise(t.name), ds = [diff(t.l0, t.l1), diff(t.r0, t.r1)].filter((d): d is number => d != null);
-  if (!ds.length) return null;
-  if (ds.every(d => Math.abs(d) < min)) return `${min}${t.unit}보다 작은 차이라 거의 같다고 봐요.`;
-  if (ds.some(d => d <= -min)) return '이번 달은 줄어든 쪽이 있어서 다음 시간에 다시 확인할게요.';
-  return `달라졌다고 보는 기준인 ${min}${t.unit} 이상의 변화예요.`;
-};
-const squatText = (a: string[] | undefined, b: string[]) => {
-  const rest = b.length ? ` 남은 곳: ${b.join(', ')}` : '';
-  if (!a) return b.length ? `흔들린 곳이 ${b.length}곳 있어요.${rest}` : '흔들린 곳 없이 해냈어요.';
-  if (b.length < a.length) return b.length ? `흔들린 곳이 ${a.length}곳에서 ${b.length}곳으로 줄었어요.${rest}` : `흔들리던 ${a.length}곳을 모두 바로잡았어요.`;
-  if (b.length > a.length) return `흔들린 곳이 ${a.length}곳에서 ${b.length}곳으로 늘었어요.${rest}`;
-  return b.length ? `지난번과 같은 ${b.length}곳이에요.${rest}` : '이번 달에도 흔들린 곳 없이 해냈어요.';
-};
 const day = (s: string) => { const [, m, d] = s.split('-').map(Number); return `${m}월 ${d}일`; };
 
 function Photo({ photo, view, label, now }: { photo: PosePhoto; view: View; label: string; now?: boolean }) {
@@ -49,9 +35,6 @@ function Photo({ photo, view, label, now }: { photo: PosePhoto; view: View; labe
   );
 }
 
-const Bar = ({ label, value, max, unit, now }: { label: string; value: number; max: number; unit: string; now?: boolean }) => (
-  <div className={now ? 'rv-bar now' : 'rv-bar'}><span>{label}</span><i><b style={{ width: `${Math.max(3, (value / max) * 100)}%` }} /></i><span>{value}{unit}</span></div>
-);
 const Dots = ({ n }: { n: number }) => <span className="rv-dots" aria-label={`5칸 중 ${n}칸`}>{[1, 2, 3, 4, 5].map(i => <i key={i} className={i <= n ? 'on' : ''} />)}</span>;
 const Feel = ({ name, a, b }: { name: string; a?: number; b?: number }) => b == null ? null : (
   <div className="rv-feel"><b>{name}</b>{a != null && <><Dots n={a} /><span>에서</span></>}<Dots n={b} /></div>
@@ -71,7 +54,6 @@ export default function ReportView({ report: r, name, month, history, slimmind, 
   const rows = bodyRows(history, month), goal = goalOf(r, history, month);
   const moved = changes.filter(c => c.tone !== 'same').sort((a, b) => Math.abs(b.score) - Math.abs(a.score));
   const still = changes.filter(c => c.tone === 'same');
-  const tests = has.has('move') ? (r.tests ?? []).filter(t => t.l1 != null || t.r1 != null) : [];
   const hasFirst = rows.some(x => x.first != null), hasPrev = rows.some(x => x.prev != null);
   const sections: { key: string; tone?: Tone; node: ReactNode }[] = [];
   const add = (key: string, ok: unknown, node: ReactNode, tone?: Tone) => { if (ok) sections.push({ key, node, tone }); };
@@ -86,24 +68,21 @@ export default function ReportView({ report: r, name, month, history, slimmind, 
     <p className="rv-small">{sample ? '이 예시는 선을 손으로 맞췄어요. ' : 'AI가 사진에서 찾은 '}참고 자료이며 병원 진단이 아니에요.</p>
   </>);
 
-  const squat = has.has('move') && r.squat?.now ? squatText(r.squat.before, r.squat.now) : null;
   const teamBoth = filled(r.found) && filled(r.bodyFound);
-  add('opinion', filled(r.found) || filled(r.bodyFound) || filled(r.reason) || filled(r.changed) || tests.length || squat, <>
+  add('opinion', filled(r.found) || filled(r.bodyFound) || filled(r.reason) || filled(r.changed), <>
     <h2>담당 선생님 소견</h2>
     <Row name={teamBoth ? '운동팀이 본 것' : '발견한 점'}>{filled(r.found) && r.found}</Row>
     <Row name={teamBoth ? '바디팀이 본 것' : '손으로 확인한 점'}>{filled(r.bodyFound) && r.bodyFound}</Row>
     <Row name="이유">{filled(r.reason) && r.reason}</Row>
     <Row name="그래서 바꾼 것">{filled(r.changed) && r.changed}</Row>
-    <Row name="팔 들고 맨몸 스쿼트">{squat}</Row>
-    {tests.map(t => (
-      <Row key={t.name} name={t.name}>
-        {([['왼쪽', t.l0, t.l1], ['오른쪽', t.r0, t.r1]] as const).map(([side, a, b]) => b == null ? null : (
-          <div className="rv-side" key={side}><em>{side}</em>
-            {a != null && <Bar label="처음" value={a} max={Math.max(t.l0 ?? 0, t.l1 ?? 0, t.r0 ?? 0, t.r1 ?? 0)} unit={t.unit} />}
-            <Bar label="지금" now value={b} max={Math.max(t.l0 ?? 0, t.l1 ?? 0, t.r0 ?? 0, t.r1 ?? 0)} unit={t.unit} /></div>))}
-        <span className="rv-small">{testText(t)}</span>
-      </Row>))}
     {teamBoth && filled(r.conclusion) && <p className="rv-note"><span>두 팀의 결론</span>{r.conclusion}</p>}
+  </>);
+
+  const checks = shownChecks(r.checks);
+  add('checks', checks.length, <>
+    <h2>{checks.some(i => i.before) ? '지난달과 똑같이 다시 재 봤어요' : '다음 달에 비교할 첫 기록이에요'}</h2>
+    <CheckResults items={checks} />
+    <p className="rv-small">같은 방법으로 재도 조금씩 달라져요. 그래서 작은 차이는 거의 같다고 적어요.{checks.some(i => i.id === 'cell') && ' 셀룰라이트는 많은 분에게 있는 자연스러운 피부 모양이에요.'}</p>
   </>);
 
   add('voice', filled(r.said0) && filled(r.said1), <>
@@ -122,13 +101,12 @@ export default function ReportView({ report: r, name, month, history, slimmind, 
       {goal.reward && <span>{goal.done ? `올패스 목표 달성으로 이용권 ${goal.reward}만원을 적립해 드려요` : `목표를 이루면 이용권 ${goal.reward}만원을 적립해 드려요`}</span>}</div>}
   </>);
 
-  const b = r.body ?? {}, girth = diff(b.girth0, b.girth1), girthSame = girth != null && Math.abs(girth) < girthNoise(b.area), pain = diff(b.pain0, b.pain1);
-  add('part', has.has('body') && (b.now || b.girth1 != null || b.firmL1 != null || b.firmR1 != null || b.pain1 != null), <>
+  const b = r.body ?? {}, girth = diff(b.girth0, b.girth1), girthSame = girth != null && Math.abs(girth) < girthNoise(b.area);
+  add('part', has.has('body') && (b.now || b.girth1 != null || b.firmL1 != null || b.firmR1 != null), <>
     <h2>{filled(b.area) ? `${b.area} 관리 변화` : '바디관리 변화'}</h2>
     {b.now && <div className={b.before ? 'rv-pair' : 'rv-pair one'}>{b.before && <figure className="rv-shot"><img src={b.before} alt="관리 전" /><figcaption>전</figcaption></figure>}<figure className="rv-shot now"><img src={b.now} alt="지금" /><figcaption>지금</figcaption></figure></div>}
     {b.girth1 != null && <div className="rv-change"><b>둘레</b><strong className={girth != null && !girthSame && girth < 0 ? 'good' : 'same'}>{girth == null ? `${b.girth1}cm` : girthSame ? '거의 같아요' : `${Math.abs(girth)}cm ${girth < 0 ? '줄었어요' : '늘었어요'}`}</strong>{girth != null && <span>전 {b.girth0}cm, 지금 {b.girth1}cm</span>}</div>}
     <Feel name="왼쪽 단단함" a={b.firmL0} b={b.firmL1} /><Feel name="오른쪽 단단함" a={b.firmR0} b={b.firmR1} />
-    {b.pain1 != null && <div className="rv-change"><b>눌렀을 때 아픔</b><strong className={pain != null && pain <= -PAIN_NOISE ? 'good' : 'same'}>{pain == null ? `10점 중 ${b.pain1}점` : Math.abs(pain) < PAIN_NOISE ? '거의 같아요' : `${Math.abs(pain)}점 ${pain < 0 ? '줄었어요' : '늘었어요'}`}</strong>{pain != null && <span>전 {b.pain0}점, 지금 {b.pain1}점 (10점이 가장 아픔)</span>}</div>}
     {b.now && b.before && <p className="rv-small">조명과 자세에 따라 다르게 보일 수 있어요. 변화는 사람마다 달라요.</p>}
   </>);
 
@@ -152,9 +130,11 @@ export default function ReportView({ report: r, name, month, history, slimmind, 
     {filled(r.wish) && <p className="rv-wish">{`"${r.wish}"`}<br />처음 하신 이 말씀에 가까워지려고 하는 운동이에요.</p>}
   </>, 'deep');
 
-  add('next', filled(r.next) || filled(r.mission), <>
+  const again = (r.checks ?? []).filter(i => i.next);
+  add('next', filled(r.next) || filled(r.mission) || again.length, <>
     {filled(r.next) && <p className="rv-note first"><span>다음 단계로 넘어가는 기준</span>{r.next}</p>}
     {filled(r.mission) && <p className="rv-mission"><span>집에서는 이것 하나만</span>{r.mission}</p>}
+    {again.length > 0 && <p className="rv-again"><span>다음 달에 다시 재 볼 것</span><b>{again.map(titleOf).join(', ')}</b></p>}
   </>);
 
   const menu = r.rec && menuOf(r.rec.id), why = menu?.why?.find(w => w.id === r.rec?.why) ?? menu?.why?.[0];
